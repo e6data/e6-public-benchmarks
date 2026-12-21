@@ -479,7 +479,15 @@ if [ "$WARMUP_ENABLED" = "true" ]; then
     _warmup_iteration=1
     while [ "$_warmup_iteration" -le "$WARMUP_ITERATIONS" ]; do
         echo -e "${BLUE}Warm-up pass ${_warmup_iteration}/${WARMUP_ITERATIONS}${NC}"
+        # Config-file assignments are not necessarily exported. Pass the
+        # connection and execution settings explicitly to the child runner.
         if ! env \
+            CONNECTION_FILE="$CONNECTION_FILE" \
+            JMETER_HOME="${JMETER_HOME:-}" \
+            JVM_ARGS="${JVM_ARGS:-}" \
+            JDBC_INIT_SQL="${JDBC_INIT_SQL:-}" \
+            QUERY_TIMEOUT="${QUERY_TIMEOUT:-}" \
+            LIMIT_RESULTSET="${LIMIT_RESULTSET:-}" \
             WARMUP_ENABLED=false \
             MEASURED_ITERATIONS=1 \
             QUERY_FILE="$WARMUP_QUERY_FILE" \

@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -229,6 +230,36 @@ class RunnerIntegrationTests(unittest.TestCase):
             "-JJDBC_INIT_SQL=ALTER SESSION SET USE_CACHED_RESULT = FALSE",
             args_capture.read_text().splitlines(),
         )
+
+    def test_warmup_inherits_unexported_cli_configuration(self):
+        config = Path(self.temp.name) / "benchmark.env"
+        values = {
+            "CONNECTION_FILE": str(self.connection),
+            "QUERY_FILE": str(self.queries),
+            "TEST_PLAN": str(self.plan),
+            "JMETER_HOME": str(self.jmeter_home),
+            "REPORT_PATH": str(self.reports),
+            "WARMUP_ENABLED": "true",
+            "WARMUP_QUERY_FILE": str(self.queries),
+            "WARMUP_ITERATIONS": "1",
+            "GENERATE_DASHBOARD": "false",
+            "COPY_TO_S3": "false",
+            "PROMETHEUS_ENABLED": "false",
+            "GENERATOR_MONITOR_ENABLED": "false",
+        }
+        config.write_text("".join(k + "=" + shlex.quote(v) + "\n"
+                                  for k, v in values.items()))
+        env = os.environ.copy()
+        for key in values:
+            env.pop(key, None)
+        completed = subprocess.run(
+            [str(ROOT / "run_test.sh"), str(config)], cwd=ROOT, env=env,
+            text=True, capture_output=True, timeout=30,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("Warm-up complete; starting measured run", completed.stdout)
+        self.assertEqual(len(list((self.reports / "_warmup").glob("*/run_summary.json"))), 1)
+        self.assertEqual(len(list(self.reports.glob("*/run_summary.json"))), 1)
 
     def test_warmup_uses_separate_results_and_keeps_measured_summary_clean(self):
         self.plan = Path(self.temp.name) / "Test-Plan-Run-Once-static-concurrency.jmx"
